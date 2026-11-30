@@ -1,5 +1,15 @@
 # Changelog
 
+## Version `0.8.0-SNAPSHOT`
+
+### 🌟 Features
+
+### 🐞 Bug Fixes
+
+### 🔨 Dependency Upgrades
+
+- Upgraded github/codeql-action from 4.39.4 to 4.39.5
+
 ## Version `0.7.0`
 
 ### 🌟 Features
