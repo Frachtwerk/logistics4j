@@ -22,7 +22,7 @@ package de.frachtwerk.dtd4j;
 /**
  * A deviation from the DTD or the layout, reported instead of thrown.
  *
- * @param path the element, e.g. {@code FAR_DATA/FAHRT[1]/SDG[2]/SDG_HEAD}
+ * @param path the element, e.g. {@code TOURS/TOUR[1]/SHIPMENT[2]/HEAD[1]}
  */
 public record Problem(Severity severity, ProblemCode code, String path, String message) {
 

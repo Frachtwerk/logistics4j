@@ -47,7 +47,7 @@ import java.util.regex.Pattern;
  *
  * <pre>{@code
  * Dtd dtd = Dtd.load(Path.of("status.dtd"));
- * dtd.element("FAHRT").orElseThrow().content(); // (FAR?, SDG+)+
+ * dtd.element("TOUR").orElseThrow().content(); // (LEG_HEAD?, SHIPMENT+)+
  * }</pre>
  */
 public final class Dtd {

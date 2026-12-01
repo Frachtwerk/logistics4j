@@ -27,7 +27,7 @@ public sealed interface Particle {
 
   Occurs occurs();
 
-  /** An element, e.g. {@code SDG+}. */
+  /** An element, e.g. {@code SHIPMENT+}. */
   record Name(String name, Occurs occurs) implements Particle {
     @Override
     public String toString() {
@@ -35,7 +35,7 @@ public sealed interface Particle {
     }
   }
 
-  /** Particles in this order, e.g. {@code (FAR?, SDG+)}. */
+  /** Particles in this order, e.g. {@code (LEG_HEAD?, SHIPMENT+)}. */
   record Sequence(List<Particle> items, Occurs occurs) implements Particle {
     public Sequence {
       items = List.copyOf(items);

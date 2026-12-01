@@ -53,8 +53,8 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
  * thread-safe; build it with {@link #builder(Dtd, String)} or load it from YAML:
  *
  * <pre>{@code
- * dtd: status.dtd            # one DTD or a list, relative to this file
- * root: FAR_DATA             # the root element
+ * dtd: tours.dtd             # one DTD or a list, relative to this file
+ * root: TOURS                # the root element
  * encoding: ISO-8859-1       # charset of the file, default UTF-8
  * declaration: auto          # auto (from the encoding), none, or the declaration itself
  * indent: true               # indented (default) or compact output
@@ -65,9 +65,9 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
  * doctype: ignore            # DOCTYPE on reading: ignore (default) or reject
  * validation: warning        # deviations from the DTD: warning (default), error or off
  * properties:                # property of the bound class per element, default the element name
- *   FAHRT: fahrten
+ *   TOUR: tours
  * groups:                    # list property for the repeated group of an element's content model
- *   FAHRT: abschnitte
+ *   TOUR: legs               # TOUR (LEG_HEAD?, SHIPMENT+)+: one object per occurrence
  * }</pre>
  *
  * <p>All keys but {@code dtd} and {@code root} are optional; unknown keys and invalid values are
@@ -87,7 +87,7 @@ public final class XmlLayout {
 
   /** How writing renders a null value. */
   public enum Nulls {
-    /** An empty element, e.g. {@code <FAR_TSBE/>}. */
+    /** An empty element, e.g. {@code <NOTE/>}. */
     EMPTY,
     /** An empty element with {@code xsi:nil="true"}. */
     NIL,
@@ -444,7 +444,7 @@ public final class XmlLayout {
       return this;
     }
 
-    /** Binds the element to the property, e.g. {@code property("FAR_FAHR", "rollkartenNr")}. */
+    /** Binds the element to the property, e.g. {@code property("LEG_NO", "number")}. */
     public Builder property(String element, String property) {
       properties.put(
           Objects.requireNonNull(element, "element"), Objects.requireNonNull(property, "property"));
@@ -453,7 +453,7 @@ public final class XmlLayout {
 
     /**
      * Binds each occurrence of the repeated group in the element's content model to an object in
-     * the list property, e.g. {@code group("FAHRT", "abschnitte")} for {@code (FAR?, SDG+)+}.
+     * the list property, e.g. {@code group("TOUR", "legs")} for {@code (LEG_HEAD?, SHIPMENT+)+}.
      */
     public Builder group(String element, String property) {
       groups.put(

@@ -327,8 +327,8 @@ Bytes“). Instanzen sind unveränderlich und threadsicher.
 (Klassenpfad oder Verzeichnis), wie bei den Layouts von fortras4j:
 
 ```yaml
-dtd: status.dtd            # eine DTD oder eine Liste, relativ zum Layout
-root: FAR_DATA             # Wurzelelement
+dtd: tours.dtd             # eine DTD oder eine Liste, relativ zum Layout
+root: TOURS                # Wurzelelement
 encoding: ISO-8859-1       # Zeichensatz der Datei, Standard UTF-8
 declaration: auto          # auto (aus dem Zeichensatz), none oder die Deklaration selbst
 indent: true               # eingerückt (Standard) oder kompakt in einer Zeile
@@ -339,17 +339,17 @@ lineBreaks: strip          # Zeilenumbrüche in Textwerten: strip (Standard), ke
 doctype: ignore            # DOCTYPE beim Lesen: ignore (Standard) oder reject; nie ausgewertet
 validation: warning        # Abweichungen von der DTD: warning (Standard), error oder off
 properties:                # Property der eigenen Klasse je Element, Standard der Elementname
-  FAHRT: fahrten
-  FAR: fahrtHeadDaten
+  TOUR: tours
+  LEG_HEAD: head
 groups:                    # Listen-Property für die wiederholte Gruppe im Inhaltsmodell eines Elements
-  FAHRT: abschnitte        # FAHRT (FAR?, SDG+)+: je Vorkommen ein Objekt mit fahrtHeadDaten und sendungsdaten
+  TOUR: legs               # TOUR (LEG_HEAD?, SHIPMENT+)+: je Vorkommen ein Objekt mit head und shipments
 ```
 
 ```java
-XmlCodec codec = XmlCodec.of(XmlLayout.loadClasspath("xml/status.yaml", loader));
+XmlCodec codec = XmlCodec.of(XmlLayout.loadClasspath("xml/tours.yaml", loader));
 XmlDocument document = codec.read(lines);        // Elemente in Dokumentreihenfolge und Problems
-FahrDaten daten = codec.read(lines, FahrDaten.class);
-List<String> out = codec.write(daten);           // in der Reihenfolge der DTD
+Tours tours = codec.read(lines, Tours.class);
+List<String> out = codec.write(tours);           // in der Reihenfolge der DTD
 ```
 
 - **Lesen** behält das Dokument vollständig (`XmlDocument`, `XmlElement`). Abweichungen von der DTD

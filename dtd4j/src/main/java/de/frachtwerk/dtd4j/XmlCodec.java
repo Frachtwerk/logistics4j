@@ -64,7 +64,7 @@ public final class XmlCodec {
   }
 
   public static XmlCodec of(XmlLayout layout) {
-    // a class may hold a list where the DTD allows one element, e.g. for (FAHRT)
+    // a class may hold a list where the DTD allows one element, e.g. for (TOUR)
     JsonMapper mapper =
         JsonMapper.builder().enable(DeserializationFeature.ACCEPT_SINGLE_VALUE_AS_ARRAY).build();
     return new XmlCodec(Objects.requireNonNull(layout, "layout"), mapper);
