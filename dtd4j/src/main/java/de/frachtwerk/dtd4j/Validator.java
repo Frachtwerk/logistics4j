@@ -35,19 +35,29 @@ final class Validator {
 
   private final XmlLayout layout;
   private final Severity severity;
+  private final boolean lengths;
   private final List<Problem> problems = new ArrayList<>();
 
-  private Validator(XmlLayout layout) {
+  private Validator(XmlLayout layout, boolean lengths) {
     this.layout = layout;
+    this.lengths = lengths;
     this.severity =
         layout.validation() == XmlLayout.Validation.ERROR ? Severity.ERROR : Severity.WARNING;
   }
 
+  /** The problems of a document that was read, including texts longer than their maximum. */
   static List<Problem> validate(XmlElement root, XmlLayout layout) {
+    return validate(root, layout, true);
+  }
+
+  /**
+   * @param lengths whether to check maximum lengths; writing applies them itself
+   */
+  static List<Problem> validate(XmlElement root, XmlLayout layout, boolean lengths) {
     if (layout.validation() == XmlLayout.Validation.OFF) {
       return List.of();
     }
-    Validator validator = new Validator(layout);
+    Validator validator = new Validator(layout, lengths);
     if (!root.name().equals(layout.root())) {
       validator.report(
           ProblemCode.UNEXPECTED_ROOT,
@@ -64,6 +74,7 @@ final class Validator {
       report(ProblemCode.UNKNOWN_ELEMENT, path, "element " + element.name() + " is not declared");
     } else if (!element.nil()) {
       content(element, declaration.get().content(), path);
+      length(element, path);
     }
     Map<String, Integer> counts = new HashMap<>();
     for (XmlElement child : element.children()) {
@@ -118,6 +129,20 @@ final class Validator {
       }
       case Any any -> {
         // any declared element and text
+      }
+    }
+  }
+
+  private void length(XmlElement element, String path) {
+    XmlLayout.MaxLength length = lengths ? layout.maxLengths().get(element.name()) : null;
+    String text = element.text();
+    if (length != null && text != null) {
+      int count = text.codePointCount(0, text.length());
+      if (count > length.max()) {
+        report(
+            ProblemCode.VALUE_TOO_LONG,
+            path,
+            element.name() + " has " + count + " characters, at most " + length.max());
       }
     }
   }

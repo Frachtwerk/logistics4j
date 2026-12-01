@@ -4,6 +4,11 @@
 
 ### 🌟 Features
 
+- `dtd4j`: `nulls: required` writes a null value as an empty element where the content model requires the element and leaves it out where it is optional; a required container gets its required children; each empty required element is reported as `MISSING_VALUE` warning
+- `dtd4j`: `nullValues` writes a fixed text instead of null for elements the application does not fill
+- `dtd4j`: `maxLengths` limits the text of elements in characters, which a DTD cannot express: writing truncates (`overflow: truncate`, default) or reports `VALUE_TOO_LONG` as error (`overflow: error`, also per element); reading reports longer values with the severity of `validation` and keeps them
+- `dtd4j`: new problem codes `MISSING_VALUE` and `VALUE_TOO_LONG`
+
 ### 🐞 Bug Fixes
 
 ### 🔨 Dependency Upgrades

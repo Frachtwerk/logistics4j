@@ -332,8 +332,14 @@ root: TOURS                # Wurzelelement
 encoding: ISO-8859-1       # Zeichensatz der Datei, Standard UTF-8
 declaration: auto          # auto (aus dem Zeichensatz), none oder die Deklaration selbst
 indent: true               # eingerückt (Standard) oder kompakt in einer Zeile
-nulls: empty               # null-Werte: leeres Element (Standard), nil (xsi:nil) oder omit
+nulls: empty               # null-Werte: leeres Element (Standard), nil (xsi:nil), omit oder required
 nullObjects: omit          # null-Container (Elemente mit Element-Inhalt): wie nulls (Standard) oder omit
+nullValues:                # Text statt null beim Schreiben, je Element mit Text-Inhalt
+  KIND: N
+maxLengths:                # Höchstlänge in Zeichen je Element mit Text-Inhalt
+  LABEL: 35
+  NOTE: { max: 100, overflow: error }
+overflow: truncate         # längere Werte beim Schreiben: truncate (Standard) oder error
 order: dtd                 # Reihenfolge beim Schreiben von Objekten: dtd (Standard) oder alphabetical
 lineBreaks: strip          # Zeilenumbrüche in Textwerten: strip (Standard), keep oder space
 doctype: ignore            # DOCTYPE beim Lesen: ignore (Standard) oder reject; nie ausgewertet
@@ -363,6 +369,23 @@ List<String> out = codec.write(tours);           // in der Reihenfolge der DTD
 - **Schreiben** aus Objekten folgt dem Inhaltsmodell (`order: dtd`) oder sortiert alphabetisch je
   Element und Gruppen-Vorkommen; `toDocument(objekt)` liefert dazu die Problems, z. B. Properties ohne
   Element (`UNMAPPED_PROPERTY`). Ein `XmlDocument` wird in seiner Reihenfolge geschrieben.
+- **Leere Pflicht-Elemente:** Manche Zielsysteme verlangen Pflicht-Elemente auch ohne Wert.
+  `nulls: required` schreibt ein null-Element leer, wo das Inhaltsmodell es verlangt, und lässt es weg,
+  wo es optional ist (`?`, `*`, Teil einer Choice oder einer optionalen Gruppe). Eine fehlende Property
+  zählt wie null, eine Pflicht-Liste (`+`) ohne Einträge wird ein leeres Element, eine Pflicht-Gruppe
+  ohne Vorkommen ein Vorkommen mit leeren Pflicht-Elementen. Jedes leer geschriebene Pflicht-Element
+  meldet eine Warnung `MISSING_VALUE` (nicht mit `validation: off`). Ein Pflicht-Container wird mit
+  seinen Pflicht-Kindern geschrieben, die wiederum leer sind; mit `nullObjects: omit` und bei optionalen
+  Containern gilt weiter `nullObjects`.
+- **Feste Werte statt null:** `nullValues` schreibt für Elemente, die die Anwendung nicht befüllt, einen
+  festen Text statt null oder einer fehlenden Property, vor `nulls` und auch bei optionalen Elementen;
+  ein leerer Text bleibt leer. In einer Choice mit mehreren Optionen wird der Wert für jede leere
+  Option geschrieben, dort also besser nicht verwenden. Lesen bleibt unverändert.
+- **Längen:** Eine DTD kennt keine Längen. `maxLengths` begrenzt Texte in Zeichen (Codepoints). Beim
+  Schreiben kürzt `overflow: truncate` still, ohne ein Zeichen zu teilen; `error` schreibt den Wert und
+  meldet `VALUE_TOO_LONG` als Fehler, so dass `write(objekt)` wirft. Beim Lesen bleibt ein zu langer
+  Wert erhalten und wird als `VALUE_TOO_LONG` mit der Schwere aus `validation` gemeldet. Ein Wert aus
+  `nullValues`, der länger ist, ist ein Layout-Fehler.
 - **Sicherheit:** Ein `DOCTYPE` der Datei wird nie verarbeitet, externe Entities werden nie aufgelöst;
   geprüft wird nur gegen die DTDs des Layouts.
 - Nicht unterstützt: Attribute (außer `xsi:nil`), Entities, Notationen und bedingte Abschnitte in der

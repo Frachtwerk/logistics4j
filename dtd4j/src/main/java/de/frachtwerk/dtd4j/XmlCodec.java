@@ -158,7 +158,7 @@ public final class XmlCodec {
     }
     List<Problem> problems = new ArrayList<>();
     XmlElement root = binder.toElement(layout.root(), tree, layout.root(), problems);
-    problems.addAll(Validator.validate(root, layout));
+    problems.addAll(Validator.validate(root, layout, false));
     return new XmlDocument(root, problems);
   }
 

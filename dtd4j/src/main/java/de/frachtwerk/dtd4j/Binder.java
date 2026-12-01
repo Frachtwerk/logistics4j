@@ -197,7 +197,7 @@ final class Binder {
       Shape shape = shapes.getOrDefault(name, Shape.NONE);
       Set<String> used = new HashSet<>();
       List<XmlElement> out = element.children();
-      emit(name, children.particle(), data, out, shape, false, used, path, problems);
+      emit(name, children.particle(), data, out, shape, false, true, used, path, problems);
       unmapped(data, used, path, problems);
       if (layout.order() == XmlLayout.Order.ALPHABETICAL && shape.group() == null) {
         out.sort(Comparator.comparing(XmlElement::name));
@@ -208,9 +208,14 @@ final class Binder {
       problem(problems, ProblemCode.INVALID_VALUE, path, name + " needs a text: " + value);
       return element;
     }
-    return element.text(value.asString());
+    return element.text(limit(name, value.asString(), path, problems));
   }
 
+  /**
+   * Writes the elements of a particle.
+   *
+   * @param required whether the content model requires the particle where it stands
+   */
   private void emit(
       String element,
       Particle particle,
@@ -218,27 +223,47 @@ final class Binder {
       List<XmlElement> out,
       Shape shape,
       boolean inGroup,
+      boolean required,
       Set<String> used,
       String path,
       List<Problem> problems) {
+    boolean mandatory = required && !particle.occurs().optional();
     if (particle == shape.group()) {
       String property = layout.groups().get(element);
       used.add(property);
       JsonNode groups = data.get(property);
+      List<JsonNode> occurrences = new ArrayList<>();
       if (groups instanceof ArrayNode list) {
-        for (JsonNode group : list) {
-          if (group instanceof ObjectNode groupData) {
-            List<XmlElement> block = new ArrayList<>();
-            Set<String> groupUsed = new HashSet<>();
-            for (Particle part : Shape.parts(particle)) {
-              emit(element, part, groupData, block, shape, true, groupUsed, path, problems);
-            }
-            unmapped(groupData, groupUsed, path, problems);
-            if (layout.order() == XmlLayout.Order.ALPHABETICAL) {
-              block.sort(Comparator.comparing(XmlElement::name));
-            }
-            out.addAll(block);
+        list.forEach(occurrences::add);
+      }
+      if (occurrences.isEmpty() && mandatory && layout.nulls() == XmlLayout.Nulls.REQUIRED) {
+        // one occurrence with the required elements, written empty
+        occurrences.add(NODES.objectNode());
+      }
+      for (JsonNode group : occurrences) {
+        if (group instanceof ObjectNode groupData) {
+          List<XmlElement> block = new ArrayList<>();
+          Set<String> groupUsed = new HashSet<>();
+          for (Particle part : Shape.parts(particle)) {
+            boolean partRequired =
+                !(particle instanceof Choice choice) || choice.options().size() == 1;
+            emit(
+                element,
+                part,
+                groupData,
+                block,
+                shape,
+                true,
+                partRequired,
+                groupUsed,
+                path,
+                problems);
           }
+          unmapped(groupData, groupUsed, path, problems);
+          if (layout.order() == XmlLayout.Order.ALPHABETICAL) {
+            block.sort(Comparator.comparing(XmlElement::name));
+          }
+          out.addAll(block);
         }
       }
       return;
@@ -248,34 +273,51 @@ final class Binder {
         String property = layout.property(name.name());
         used.add(property);
         JsonNode value = data.get(property);
+        if (fillsNulls(name.name())
+            && (value == null
+                || value.isNull()
+                || (value.isArray() && value.isEmpty() && mandatory))) {
+          absent(name.name(), mandatory, out, path, problems);
+          return;
+        }
         if (value == null) {
           return;
         }
         // a list for an element that may occur once is written as it is; validation reports it
         if (value.isArray()) {
           for (JsonNode item : value) {
-            single(name.name(), item, out, path, problems);
+            single(name.name(), item, mandatory, out, path, problems);
           }
         } else if (!(shape.isList(name.name(), inGroup) && value.isNull())) {
-          single(name.name(), value, out, path, problems);
+          single(name.name(), value, mandatory, out, path, problems);
         }
       }
       case Sequence sequence -> {
         for (Particle item : sequence.items()) {
-          emit(element, item, data, out, shape, inGroup, used, path, problems);
+          emit(element, item, data, out, shape, inGroup, mandatory, used, path, problems);
         }
       }
       case Choice choice -> {
+        boolean optionRequired = mandatory && choice.options().size() == 1;
         for (Particle option : choice.options()) {
-          emit(element, option, data, out, shape, inGroup, used, path, problems);
+          emit(element, option, data, out, shape, inGroup, optionRequired, used, path, problems);
         }
       }
     }
   }
 
   private void single(
-      String name, JsonNode value, List<XmlElement> out, String path, List<Problem> problems) {
+      String name,
+      JsonNode value,
+      boolean required,
+      List<XmlElement> out,
+      String path,
+      List<Problem> problems) {
     if (value.isNull()) {
+      if (fillsNulls(name)) {
+        absent(name, required, out, path, problems);
+        return;
+      }
       boolean container = content(name).orElse(null) instanceof Children;
       if (container && layout.nullObjects() == XmlLayout.NullObjects.OMIT) {
         return;
@@ -283,13 +325,80 @@ final class Binder {
       switch (layout.nulls()) {
         case EMPTY -> out.add(new XmlElement(name));
         case NIL -> out.add(new XmlElement(name).nil(true));
-        case OMIT -> {
-          // no element
+        case OMIT, REQUIRED -> {
+          // no element; REQUIRED is handled by absent
         }
       }
       return;
     }
     out.add(toElement(name, value, path + "/" + name, problems));
+  }
+
+  /** Whether null values of the element are written by {@link #absent}. */
+  private boolean fillsNulls(String name) {
+    return layout.nulls() == XmlLayout.Nulls.REQUIRED || layout.nullValues().containsKey(name);
+  }
+
+  /**
+   * Writes the element for a null value or a missing property: its null value if the layout has
+   * one, otherwise with {@code nulls: required} an empty element if the element is required; a
+   * required container gets its required children, written empty in turn.
+   */
+  private void absent(
+      String name, boolean required, List<XmlElement> out, String path, List<Problem> problems) {
+    String text = layout.nullValues().get(name);
+    if (text != null) {
+      out.add(new XmlElement(name).text(text));
+      return;
+    }
+    if (!required || layout.nulls() != XmlLayout.Nulls.REQUIRED) {
+      return;
+    }
+    boolean container = content(name).orElse(null) instanceof Children;
+    if (container && layout.nullObjects() == XmlLayout.NullObjects.OMIT) {
+      return;
+    }
+    if (container) {
+      // like an empty object: the required children are written empty in turn
+      XmlElement element = toElement(name, NODES.objectNode(), path + "/" + name, problems);
+      out.add(element);
+      if (!element.children().isEmpty()) {
+        return;
+      }
+    } else {
+      out.add(new XmlElement(name));
+    }
+    if (layout.validation() != XmlLayout.Validation.OFF) {
+      problems.add(
+          new Problem(
+              Severity.WARNING,
+              ProblemCode.MISSING_VALUE,
+              path + "/" + name,
+              "required element " + name + " is written empty because its value is null"));
+    }
+  }
+
+  /** The text cut to the maximum length of the element, or as it is with an error. */
+  private String limit(String name, String text, String path, List<Problem> problems) {
+    XmlLayout.MaxLength length = layout.maxLengths().get(name);
+    if (length == null) {
+      return text;
+    }
+    int count = text.codePointCount(0, text.length());
+    if (count <= length.max()) {
+      return text;
+    }
+    XmlLayout.Overflow overflow = length.overflow() == null ? layout.overflow() : length.overflow();
+    if (overflow == XmlLayout.Overflow.TRUNCATE) {
+      return text.substring(0, text.offsetByCodePoints(0, length.max()));
+    }
+    problems.add(
+        new Problem(
+            Severity.ERROR,
+            ProblemCode.VALUE_TOO_LONG,
+            path,
+            name + " has " + count + " characters, at most " + length.max()));
+    return text;
   }
 
   private void unmapped(ObjectNode data, Set<String> used, String path, List<Problem> problems) {

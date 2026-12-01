@@ -26,6 +26,7 @@ import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -132,6 +133,74 @@ class XmlLayoutTest {
   }
 
   @Test
+  void loadsTheWriteOptions() {
+    String yaml =
+        """
+        dtd: test.dtd
+        root: R
+        nulls: required
+        nullValues:
+          A: x
+          B: 7
+        maxLengths:
+          A: 3
+          B: { max: 5, overflow: error }
+        overflow: error
+        """;
+
+    XmlLayout layout = load(yaml);
+
+    assertThat(layout.nulls()).isEqualTo(XmlLayout.Nulls.REQUIRED);
+    assertThat(layout.nullValues()).containsExactlyInAnyOrderEntriesOf(Map.of("A", "x", "B", "7"));
+    assertThat(layout.maxLengths())
+        .containsEntry("A", new XmlLayout.MaxLength(3, null))
+        .containsEntry("B", new XmlLayout.MaxLength(5, XmlLayout.Overflow.ERROR));
+    assertThat(layout.overflow()).isEqualTo(XmlLayout.Overflow.ERROR);
+    assertThat(layout.toBuilder().build().maxLengths()).isEqualTo(layout.maxLengths());
+    assertThat(layout.toBuilder().build().nullValues()).isEqualTo(layout.nullValues());
+    assertThat(Tours.layout().overflow()).isEqualTo(XmlLayout.Overflow.TRUNCATE);
+  }
+
+  @Test
+  void reportsInvalidWriteOptions() {
+    String yaml =
+        """
+        dtd: test.dtd
+        root: R
+        overflow: cut
+        nullValues:
+          G: x
+          A: [x]
+          B: toolong
+        maxLengths:
+          X: 3
+          G: 3
+          A: 0
+          B: { max: 2, overflow: maybe, min: 1 }
+        """;
+
+    assertThatThrownBy(() -> load(yaml))
+        .isInstanceOfSatisfying(
+            XmlLayoutException.class,
+            e ->
+                assertThat(e.errors())
+                    .hasSize(9)
+                    .anySatisfy(m -> assertThat(m).contains("overflow: unknown value 'cut'"))
+                    .anySatisfy(m -> assertThat(m).contains("nullValues.A: must be a text"))
+                    .anySatisfy(m -> assertThat(m).contains("maxLengths.B.overflow: unknown value"))
+                    .anySatisfy(m -> assertThat(m).contains("maxLengths.B.min: unknown key"))
+                    .anySatisfy(m -> assertThat(m).contains("maxLengths.X: undeclared element"))
+                    .anySatisfy(
+                        m -> assertThat(m).contains("maxLengths.G: element G has no text content"))
+                    .anySatisfy(
+                        m -> assertThat(m).contains("nullValues.G: element G has no text content"))
+                    .anySatisfy(m -> assertThat(m).contains("maxLengths.A: must be a positive"))
+                    .anySatisfy(m ->
+                        assertThat(m)
+                            .contains("nullValues.B: 'toolong' is longer than 2 characters")));
+  }
+
+  @Test
   void requiresADtdAndARootThatIsDeclared() {
     assertThatThrownBy(() -> XmlLayout.builder(DTD, "X").build())
         .isInstanceOf(XmlLayoutException.class)
@@ -143,5 +212,10 @@ class XmlLayoutTest {
                 name -> DTD))
         .isInstanceOf(XmlLayoutException.class)
         .hasMessageContaining("dtd: one DTD or a list of DTDs is required");
+  }
+
+  private static XmlLayout load(String yaml) {
+    return XmlLayout.load(
+        "test.yaml", new ByteArrayInputStream(yaml.getBytes(StandardCharsets.UTF_8)), name -> DTD);
   }
 }
