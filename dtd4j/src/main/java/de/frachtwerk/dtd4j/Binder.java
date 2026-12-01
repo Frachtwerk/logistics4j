@@ -52,10 +52,13 @@ final class Binder {
 
   private final XmlLayout layout;
   private final Map<String, Shape> shapes;
+  // containers whose required content contains themselves; they are never filled in
+  private final Set<String> recursive;
 
   Binder(XmlLayout layout) {
     this.layout = layout;
     this.shapes = Shape.of(layout);
+    this.recursive = recursive(layout);
   }
 
   // ---- reading -------------------------------------------------------------------------------
@@ -184,6 +187,16 @@ final class Binder {
   }
 
   // ---- writing -------------------------------------------------------------------------------
+
+  /** The root element for a value, which may be null; problems go to {@code problems}. */
+  XmlElement toRoot(JsonNode value, List<Problem> problems) {
+    String name = layout.root();
+    String text = layout.nullValues().get(name);
+    if (text != null && (value == null || value.isNull())) {
+      return new XmlElement(name).text(text);
+    }
+    return toElement(name, value, name, problems);
+  }
 
   /** The element for a non-null value; problems go to {@code problems}. */
   XmlElement toElement(String name, JsonNode value, String path, List<Problem> problems) {
@@ -358,7 +371,7 @@ final class Binder {
     if (container && layout.nullObjects() == XmlLayout.NullObjects.OMIT) {
       return;
     }
-    if (container) {
+    if (container && !recursive.contains(name)) {
       // like an empty object: the required children are written empty in turn
       XmlElement element = toElement(name, NODES.objectNode(), path + "/" + name, problems);
       out.add(element);
@@ -419,6 +432,64 @@ final class Binder {
           layout.validation() == XmlLayout.Validation.ERROR ? Severity.ERROR : Severity.WARNING;
       problems.add(new Problem(severity, code, path, message));
     }
+  }
+
+  /**
+   * The containers that {@code nulls: required} cannot fill in with their required children,
+   * because these lead back to the container, e.g. {@code <!ELEMENT A (B)> <!ELEMENT B (A)>}.
+   */
+  private static Set<String> recursive(XmlLayout layout) {
+    if (layout.nulls() != XmlLayout.Nulls.REQUIRED
+        || layout.nullObjects() == XmlLayout.NullObjects.OMIT) {
+      return Set.of();
+    }
+    Map<String, Set<String>> requires = new HashMap<>();
+    for (ElementDeclaration declaration : layout.dtd().elements().values()) {
+      if (declaration.content() instanceof Children children) {
+        Set<String> names = new HashSet<>();
+        requiredContainers(layout, children.particle(), true, names);
+        requires.put(declaration.name(), names);
+      }
+    }
+    Set<String> recursive = new HashSet<>();
+    for (String element : requires.keySet()) {
+      if (reaches(element, element, requires, new HashSet<>())) {
+        recursive.add(element);
+      }
+    }
+    return Set.copyOf(recursive);
+  }
+
+  private static void requiredContainers(
+      XmlLayout layout, Particle particle, boolean required, Set<String> into) {
+    boolean mandatory = required && !particle.occurs().optional();
+    switch (particle) {
+      case Name name -> {
+        if (mandatory
+            && layout.dtd().element(name.name()).map(ElementDeclaration::content).orElse(null)
+                instanceof Children) {
+          into.add(name.name());
+        }
+      }
+      case Sequence sequence ->
+          sequence.items().forEach(item -> requiredContainers(layout, item, mandatory, into));
+      case Choice choice -> {
+        boolean optionRequired = mandatory && choice.options().size() == 1;
+        choice
+            .options()
+            .forEach(option -> requiredContainers(layout, option, optionRequired, into));
+      }
+    }
+  }
+
+  private static boolean reaches(
+      String from, String target, Map<String, Set<String>> requires, Set<String> seen) {
+    for (String next : requires.getOrDefault(from, Set.of())) {
+      if (next.equals(target) || (seen.add(next) && reaches(next, target, requires, seen))) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private Optional<ContentModel> content(String name) {

@@ -334,7 +334,7 @@ declaration: auto          # auto (aus dem Zeichensatz), none oder die Deklarati
 indent: true               # eingerückt (Standard) oder kompakt in einer Zeile
 nulls: empty               # null-Werte: leeres Element (Standard), nil (xsi:nil), omit oder required
 nullObjects: omit          # null-Container (Elemente mit Element-Inhalt): wie nulls (Standard) oder omit
-nullValues:                # Text statt null beim Schreiben, je Element mit Text-Inhalt
+nullValues:                # Text statt null beim Schreiben, je Element mit Text-Inhalt (auch ANY)
   KIND: N
 maxLengths:                # Höchstlänge in Zeichen je Element mit Text-Inhalt
   LABEL: 35
@@ -376,7 +376,8 @@ List<String> out = codec.write(tours);           // in der Reihenfolge der DTD
   ohne Vorkommen ein Vorkommen mit leeren Pflicht-Elementen. Jedes leer geschriebene Pflicht-Element
   meldet eine Warnung `MISSING_VALUE` (nicht mit `validation: off`). Ein Pflicht-Container wird mit
   seinen Pflicht-Kindern geschrieben, die wiederum leer sind; mit `nullObjects: omit` und bei optionalen
-  Containern gilt weiter `nullObjects`.
+  Containern gilt weiter `nullObjects`. Verlangt ein Container über seine Pflicht-Kinder wieder sich
+  selbst, bleibt er leer.
 - **Feste Werte statt null:** `nullValues` schreibt für Elemente, die die Anwendung nicht befüllt, einen
   festen Text statt null oder einer fehlenden Property, vor `nulls` und auch bei optionalen Elementen;
   ein leerer Text bleibt leer. In einer Choice mit mehreren Optionen wird der Wert für jede leere

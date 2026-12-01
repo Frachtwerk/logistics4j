@@ -625,7 +625,9 @@ public final class XmlLayout {
         return false;
       }
       ContentModel content = declaration.get().content();
-      if (!(content instanceof ContentModel.Text || content instanceof ContentModel.Mixed)) {
+      if (!(content instanceof ContentModel.Text
+          || content instanceof ContentModel.Mixed
+          || content instanceof ContentModel.Any)) {
         errors.add(path + ": element " + element + " has no text content");
         return false;
       }

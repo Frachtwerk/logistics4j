@@ -155,6 +155,55 @@ class WriteOptionsTest {
   }
 
   @Test
+  void leavesRecursiveRequiredContainersEmpty() {
+    Dtd dtd =
+        Dtd.parse(
+            "test.dtd", "<!ELEMENT R (A, C)> <!ELEMENT A (B)> <!ELEMENT B (A)> <!ELEMENT C (C)>");
+    XmlCodec codec =
+        XmlCodec.of(
+            XmlLayout.builder(dtd, "R")
+                .nulls(Nulls.REQUIRED)
+                .noDeclaration()
+                .indent(false)
+                .build());
+
+    XmlDocument document = codec.toDocument(Map.of());
+
+    assertThat(codec.write(document)).containsExactly("<R><A/><C/></R>");
+    assertThat(document.problems())
+        .extracting(Problem::code, Problem::path)
+        .containsExactly(
+            tuple(ProblemCode.MISSING_VALUE, "R/A"),
+            tuple(ProblemCode.MISSING_VALUE, "R/C"),
+            tuple(ProblemCode.INVALID_CONTENT, "R/A[1]"),
+            tuple(ProblemCode.INVALID_CONTENT, "R/C[1]"));
+  }
+
+  @Test
+  void writesTheNullValueOfANullRoot() {
+    Dtd dtd = Dtd.parse("test.dtd", "<!ELEMENT R (#PCDATA)>");
+    XmlCodec codec =
+        XmlCodec.of(XmlLayout.builder(dtd, "R").noDeclaration().nullValue("R", "none").build());
+
+    assertThat(codec.write((Object) null)).containsExactly("<R>none</R>");
+  }
+
+  @Test
+  void appliesTheTextOptionsToElementsWithAnyContent() {
+    Dtd dtd = Dtd.parse("test.dtd", "<!ELEMENT R (A, B)> <!ELEMENT A ANY> <!ELEMENT B ANY>");
+    XmlCodec codec =
+        XmlCodec.of(
+            XmlLayout.builder(dtd, "R")
+                .noDeclaration()
+                .indent(false)
+                .nullValue("A", "x")
+                .maxLength("B", 2)
+                .build());
+
+    assertThat(codec.write(Map.of("B", "abc"))).containsExactly("<R><A>x</A><B>ab</B></R>");
+  }
+
+  @Test
   void writesOneEmptyOccurrenceOfARequiredGroup() {
     Root root = new Root(List.of(new Tour(null)));
     XmlCodec codec = codec(b -> b.nulls(Nulls.REQUIRED).nullObjects(NullObjects.NULLS));

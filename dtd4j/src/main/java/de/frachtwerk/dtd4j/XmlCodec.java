@@ -157,7 +157,7 @@ public final class XmlCodec {
       throw new Dtd4jException("cannot convert " + value.getClass().getName(), e);
     }
     List<Problem> problems = new ArrayList<>();
-    XmlElement root = binder.toElement(layout.root(), tree, layout.root(), problems);
+    XmlElement root = binder.toRoot(tree, problems);
     problems.addAll(Validator.validate(root, layout, false));
     return new XmlDocument(root, problems);
   }
