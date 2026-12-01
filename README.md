@@ -380,7 +380,8 @@ List<String> out = codec.write(tours);           // in der Reihenfolge der DTD
   selbst, bleibt er leer.
 - **Feste Werte statt null:** `nullValues` schreibt für Elemente, die die Anwendung nicht befüllt, einen
   festen Text statt null oder einer fehlenden Property, vor `nulls` und auch bei optionalen Elementen;
-  ein leerer Text bleibt leer. In einer Choice mit mehreren Optionen wird der Wert für jede leere
+  ein leerer Text bleibt leer. Zahlen und Wahrheitswerte gehören in Anführungszeichen (`"1.50"`), sonst
+  ist es ein Layout-Fehler. In einer Choice mit mehreren Optionen wird der Wert für jede leere
   Option geschrieben, dort also besser nicht verwenden. Lesen bleibt unverändert.
 - **Längen:** Eine DTD kennt keine Längen. `maxLengths` begrenzt Texte in Zeichen (Codepoints). Beim
   Schreiben kürzt `overflow: truncate` still, ohne ein Zeichen zu teilen; `error` schreibt den Wert und

@@ -191,9 +191,13 @@ final class Binder {
   /** The root element for a value, which may be null; problems go to {@code problems}. */
   XmlElement toRoot(JsonNode value, List<Problem> problems) {
     String name = layout.root();
-    String text = layout.nullValues().get(name);
-    if (text != null && (value == null || value.isNull())) {
-      return new XmlElement(name).text(text);
+    if ((value == null || value.isNull()) && fillsNulls(name)) {
+      // the root is always required
+      List<XmlElement> out = new ArrayList<>();
+      absent(name, true, out, name, problems);
+      if (!out.isEmpty()) {
+        return out.getFirst();
+      }
     }
     return toElement(name, value, name, problems);
   }
@@ -290,7 +294,7 @@ final class Binder {
             && (value == null
                 || value.isNull()
                 || (value.isArray() && value.isEmpty() && mandatory))) {
-          absent(name.name(), mandatory, out, path, problems);
+          absent(name.name(), mandatory, out, path + "/" + name.name(), problems);
           return;
         }
         if (value == null) {
@@ -328,7 +332,7 @@ final class Binder {
       List<Problem> problems) {
     if (value.isNull()) {
       if (fillsNulls(name)) {
-        absent(name, required, out, path, problems);
+        absent(name, required, out, path + "/" + name, problems);
         return;
       }
       boolean container = content(name).orElse(null) instanceof Children;
@@ -356,6 +360,8 @@ final class Binder {
    * Writes the element for a null value or a missing property: its null value if the layout has
    * one, otherwise with {@code nulls: required} an empty element if the element is required; a
    * required container gets its required children, written empty in turn.
+   *
+   * @param path the path of the element itself
    */
   private void absent(
       String name, boolean required, List<XmlElement> out, String path, List<Problem> problems) {
@@ -373,7 +379,7 @@ final class Binder {
     }
     if (container && !recursive.contains(name)) {
       // like an empty object: the required children are written empty in turn
-      XmlElement element = toElement(name, NODES.objectNode(), path + "/" + name, problems);
+      XmlElement element = toElement(name, NODES.objectNode(), path, problems);
       out.add(element);
       if (!element.children().isEmpty()) {
         return;
@@ -386,7 +392,7 @@ final class Binder {
           new Problem(
               Severity.WARNING,
               ProblemCode.MISSING_VALUE,
-              path + "/" + name,
+              path,
               "required element " + name + " is written empty because its value is null"));
     }
   }

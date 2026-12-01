@@ -180,6 +180,36 @@ class WriteOptionsTest {
   }
 
   @Test
+  void writesTheRequiredChildrenOfANullRoot() {
+    Dtd dtd =
+        Dtd.parse("test.dtd", "<!ELEMENT R (A, B?)> <!ELEMENT A (#PCDATA)> <!ELEMENT B (#PCDATA)>");
+    XmlCodec codec =
+        XmlCodec.of(
+            XmlLayout.builder(dtd, "R")
+                .nulls(Nulls.REQUIRED)
+                .validation(Validation.ERROR)
+                .noDeclaration()
+                .indent(false)
+                .build());
+    Dtd text = Dtd.parse("text.dtd", "<!ELEMENT T (#PCDATA)>");
+    XmlCodec textCodec =
+        XmlCodec.of(XmlLayout.builder(text, "T").nulls(Nulls.REQUIRED).noDeclaration().build());
+
+    XmlDocument document = codec.toDocument(null);
+    XmlDocument textDocument = textCodec.toDocument(null);
+
+    assertThat(codec.write(document)).containsExactly("<R><A/></R>");
+    assertThat(document.problems())
+        .extracting(Problem::severity, Problem::code, Problem::path)
+        .containsExactly(tuple(Severity.WARNING, ProblemCode.MISSING_VALUE, "R/A"));
+    assertThat(codec.write((Object) null)).containsExactly("<R><A/></R>");
+    assertThat(textCodec.write(textDocument)).containsExactly("<T/>");
+    assertThat(textDocument.problems())
+        .extracting(Problem::code, Problem::path)
+        .containsExactly(tuple(ProblemCode.MISSING_VALUE, "T"));
+  }
+
+  @Test
   void writesTheNullValueOfANullRoot() {
     Dtd dtd = Dtd.parse("test.dtd", "<!ELEMENT R (#PCDATA)>");
     XmlCodec codec =

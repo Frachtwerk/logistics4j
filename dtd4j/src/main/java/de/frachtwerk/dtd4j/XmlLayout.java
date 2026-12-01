@@ -785,8 +785,12 @@ public final class XmlLayout {
       }
       for (Map.Entry<String, JsonNode> entry : node.properties()) {
         JsonNode value = entry.getValue();
-        if (value.isString() || value.isNumber() || value.isBoolean()) {
+        if (value.isString()) {
           builder.nullValue(entry.getKey(), value.asString());
+        } else if (value.isNumber() || value.isBoolean()) {
+          error(
+              KEY_NULL_VALUES + "." + entry.getKey(),
+              "must be a text; quote it to keep it as written: " + value.asString());
         } else {
           error(KEY_NULL_VALUES + "." + entry.getKey(), "must be a text");
         }

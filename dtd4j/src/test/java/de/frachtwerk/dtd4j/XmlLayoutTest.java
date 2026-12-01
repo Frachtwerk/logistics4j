@@ -141,7 +141,7 @@ class XmlLayoutTest {
         nulls: required
         nullValues:
           A: x
-          B: 7
+          B: "007"
         maxLengths:
           A: 3
           B: { max: 5, overflow: error }
@@ -151,7 +151,8 @@ class XmlLayoutTest {
     XmlLayout layout = load(yaml);
 
     assertThat(layout.nulls()).isEqualTo(XmlLayout.Nulls.REQUIRED);
-    assertThat(layout.nullValues()).containsExactlyInAnyOrderEntriesOf(Map.of("A", "x", "B", "7"));
+    assertThat(layout.nullValues())
+        .containsExactlyInAnyOrderEntriesOf(Map.of("A", "x", "B", "007"));
     assertThat(layout.maxLengths())
         .containsEntry("A", new XmlLayout.MaxLength(3, null))
         .containsEntry("B", new XmlLayout.MaxLength(5, XmlLayout.Overflow.ERROR));
@@ -198,6 +199,29 @@ class XmlLayoutTest {
                     .anySatisfy(m ->
                         assertThat(m)
                             .contains("nullValues.B: 'toolong' is longer than 2 characters")));
+  }
+
+  @Test
+  void rejectsUnquotedNumbersAndBooleansAsNullValues() {
+    String yaml =
+        """
+        dtd: test.dtd
+        root: R
+        nullValues:
+          A: 1.50
+          B: true
+        """;
+
+    assertThatThrownBy(() -> load(yaml))
+        .isInstanceOfSatisfying(
+            XmlLayoutException.class,
+            e ->
+                assertThat(e.errors())
+                    .hasSize(2)
+                    .anySatisfy(
+                        m -> assertThat(m).contains("nullValues.A: must be a text; quote it"))
+                    .anySatisfy(
+                        m -> assertThat(m).contains("nullValues.B: must be a text; quote it")));
   }
 
   @Test
