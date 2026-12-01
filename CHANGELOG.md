@@ -4,7 +4,15 @@
 
 ### 🌟 Features
 
+- `ais-scan4j`: `AisScan.Field` names the fields of a scan; `AisReadResult.problems(AisScan.Field)` returns the problems of one field without a hand-written property name
+
+### 💥 Breaking Changes
+
+- `ais-scan4j`: with the overload `AisReadResult.problems(AisScan.Field)`, a call with the literal `null` is ambiguous and needs a cast, e.g. `problems((String) null)`; calls with a `String` or a `String` variable are not affected
+
 ### 🐞 Bug Fixes
+
+- `ais-scan4j`: `AisReadResult.problems(String)` returns an empty list for an unknown name instead of all problems without a field
 
 ### 🔨 Dependency Upgrades
 

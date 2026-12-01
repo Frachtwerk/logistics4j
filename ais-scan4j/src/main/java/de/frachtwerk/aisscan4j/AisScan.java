@@ -20,6 +20,7 @@
 package de.frachtwerk.aisscan4j;
 
 import java.time.LocalDateTime;
+import java.util.Optional;
 
 /**
  * One AIS scan. Values that are empty in the file are {@code null}.
@@ -40,4 +41,50 @@ public record AisScan(
     String issuer,
     Integer statusCode,
     LocalDateTime timestamp,
-    String additionalText) {}
+    String additionalText) {
+
+  /**
+   * The fields of a scan, as keys for {@link AisReadResult#problems(Field)}. {@link #property()} is
+   * the name that {@link AisReadResult#problems(String)} takes.
+   */
+  public enum Field {
+    VERSION("version", "version"),
+    SCAN_TYPE("scanType", "scanart"),
+    RELATION("relation", "relation"),
+    HUB("hub", "hub"),
+    VEHICLE_NUMBER("vehicleNumber", "fahrzeugNummer"),
+    BARCODE("barcode", "barcode"),
+    ISSUER("issuer", "verursacher"),
+    STATUS_CODE("statusCode", "statusCode"),
+    TIMESTAMP("timestamp", "zeitstempel"),
+    ADDITIONAL_TEXT("additionalText", "zusatztext");
+
+    private final String property;
+    private final String layoutField;
+
+    Field(String property, String layoutField) {
+      this.property = property;
+      this.layoutField = layoutField;
+    }
+
+    /** Name of the record component of {@link AisScan}, e.g. {@code scanType}. */
+    public String property() {
+      return property;
+    }
+
+    /** Name of the field in the layout, as {@link de.frachtwerk.fortras4j.Problem#field()}. */
+    String layoutField() {
+      return layoutField;
+    }
+
+    /** The field with the record component {@code property}; empty for an unknown name. */
+    static Optional<Field> ofProperty(String property) {
+      for (Field field : values()) {
+        if (field.property.equals(property)) {
+          return Optional.of(field);
+        }
+      }
+      return Optional.empty();
+    }
+  }
+}

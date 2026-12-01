@@ -43,9 +43,19 @@ public record AisReadResult(AisScan scan, List<Problem> problems, String line) {
     return errors().isEmpty();
   }
 
-  /** Problems of one field, by the property name of {@link AisScan}. */
+  /** Problems of one field. */
+  public List<Problem> problems(AisScan.Field field) {
+    Objects.requireNonNull(field, "field");
+    return problems.stream().filter(p -> field.layoutField().equals(p.field())).toList();
+  }
+
+  /**
+   * Problems of one field, by the name of the record component of {@link AisScan} ({@link
+   * AisScan.Field#property()}), e.g. {@code scanType}.
+   *
+   * @return empty for an unknown name
+   */
   public List<Problem> problems(String property) {
-    String field = AisScans.FIELDS.get(property);
-    return problems.stream().filter(p -> Objects.equals(p.field(), field)).toList();
+    return AisScan.Field.ofProperty(property).map(this::problems).orElse(List.of());
   }
 }
