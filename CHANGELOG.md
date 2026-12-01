@@ -4,6 +4,8 @@
 
 ### 🌟 Features
 
+- `ais-scan4j`: `AisScan.Field` names the fields of a scan; `AisReadResult.problems(AisScan.Field)` returns the problems of one field without a hand-written property name
+
 ### 🐞 Bug Fixes
 
 - `ais-scan4j`: `AisReadResult.problems(String)` returns an empty list for an unknown name instead of all problems without a field

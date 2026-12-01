@@ -307,9 +307,16 @@ und wird mit fortras4j gelesen und geschrieben.
 AisScans ais = AisScans.create();
 AisReadResult result = ais.read(line);
 result.problems();                      // z. B. unbekannter Hub (Warnung), Scanart (Fehler)
+result.problems(AisScan.Field.HUB);     // nur die Probleme eines Felds
 AisScan scan = result.scan();           // Record: scanType, hub, barcode, timestamp, ...
 String out = ais.write(scan);           // leere Felder als Leerzeichen, ohne Leerzeichen am Ende
 ```
+
+`result.problems(AisScan.Field)` liefert die Probleme eines Felds; das Enum hat je Komponente
+von `AisScan` einen Wert (`VERSION`, `SCAN_TYPE`, `RELATION`, `HUB`, `VEHICLE_NUMBER`, `BARCODE`,
+`ISSUER`, `STATUS_CODE`, `TIMESTAMP`, `ADDITIONAL_TEXT`). `result.problems(String)` nimmt den Namen
+der Record-Komponente (`AisScan.Field.SCAN_TYPE.property()`, also `"scanType"`) und liefert für
+einen unbekannten Namen eine leere Liste.
 
 Die erlaubten Statuscodes je Scanart stehen als Wertregel `statusCodes` im Layout
 (`ais.statusCodesFor(scanType)`); Abweichungen sind Warnungen (`UNEXPECTED_VALUE`). Der

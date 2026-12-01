@@ -31,8 +31,10 @@ import de.frachtwerk.fortras4j.schema.FortrasSchemas;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.lang.reflect.RecordComponent;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
@@ -231,6 +233,21 @@ class AisScansTest {
   }
 
   @Test
+  void problemsByFieldKey() {
+    AisReadResult result = AIS.read(LINE.replace("HBS", "XYZ").replace("MUB", "XXX"));
+
+    assertThat(result.problems(AisScan.Field.SCAN_TYPE))
+        .extracting(Problem::field, Problem::code)
+        .containsExactly(tuple("scanart", ProblemCode.UNKNOWN_CODE));
+    assertThat(result.problems(AisScan.Field.HUB))
+        .extracting(Problem::field, Problem::code)
+        .containsExactly(tuple("hub", ProblemCode.UNKNOWN_CODE));
+    assertThat(result.problems(AisScan.Field.SCAN_TYPE))
+        .isEqualTo(result.problems(AisScan.Field.SCAN_TYPE.property()));
+    assertThat(result.problems(AisScan.Field.STATUS_CODE)).isEmpty();
+  }
+
+  @Test
   void unknownPropertyHasNoProblems() {
     AisReadResult result = AIS.read(LINE + " ".repeat(178 - LINE.length()) + "X");
 
@@ -238,5 +255,15 @@ class AisScansTest {
     assertThat(result.problems("scanart")).isEmpty();
     assertThat(result.problems("unknown")).isEmpty();
     assertThat(result.problems((String) null)).isEmpty();
+  }
+
+  @Test
+  void fieldKeysAreTheRecordComponents() {
+    assertThat(AisScan.Field.values())
+        .extracting(AisScan.Field::property)
+        .containsExactly(
+            Arrays.stream(AisScan.class.getRecordComponents())
+                .map(RecordComponent::getName)
+                .toArray(String[]::new));
   }
 }

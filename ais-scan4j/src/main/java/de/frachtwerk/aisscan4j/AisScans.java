@@ -31,7 +31,6 @@ import de.frachtwerk.fortras4j.schema.FortrasSchemas;
 import java.nio.charset.Charset;
 import java.time.format.DateTimeFormatter;
 import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -62,35 +61,18 @@ public final class AisScans {
 
   /** Field names of the layout. */
   private static final class Field {
-    static final String VERSION = "version";
-    static final String SCAN_TYPE = "scanart";
-    static final String RELATION = "relation";
-    static final String HUB = "hub";
-    static final String VEHICLE_NUMBER = "fahrzeugNummer";
-    static final String BARCODE = "barcode";
-    static final String ISSUER = "verursacher";
-    static final String STATUS_CODE = "statusCode";
-    static final String TIMESTAMP = "zeitstempel";
-    static final String ADDITIONAL_TEXT = "zusatztext";
+    static final String VERSION = AisScan.Field.VERSION.layoutField();
+    static final String SCAN_TYPE = AisScan.Field.SCAN_TYPE.layoutField();
+    static final String RELATION = AisScan.Field.RELATION.layoutField();
+    static final String HUB = AisScan.Field.HUB.layoutField();
+    static final String VEHICLE_NUMBER = AisScan.Field.VEHICLE_NUMBER.layoutField();
+    static final String BARCODE = AisScan.Field.BARCODE.layoutField();
+    static final String ISSUER = AisScan.Field.ISSUER.layoutField();
+    static final String STATUS_CODE = AisScan.Field.STATUS_CODE.layoutField();
+    static final String TIMESTAMP = AisScan.Field.TIMESTAMP.layoutField();
+    static final String ADDITIONAL_TEXT = AisScan.Field.ADDITIONAL_TEXT.layoutField();
 
     private Field() {}
-  }
-
-  /** Properties of {@link AisScan} and the fields of the layout. */
-  static final Map<String, String> FIELDS = new LinkedHashMap<>();
-
-  // where property and field share the name, the field constant serves as property name too
-  static {
-    FIELDS.put(Field.VERSION, Field.VERSION);
-    FIELDS.put("scanType", Field.SCAN_TYPE);
-    FIELDS.put(Field.RELATION, Field.RELATION);
-    FIELDS.put(Field.HUB, Field.HUB);
-    FIELDS.put("vehicleNumber", Field.VEHICLE_NUMBER);
-    FIELDS.put(Field.BARCODE, Field.BARCODE);
-    FIELDS.put("issuer", Field.ISSUER);
-    FIELDS.put(Field.STATUS_CODE, Field.STATUS_CODE);
-    FIELDS.put("timestamp", Field.TIMESTAMP);
-    FIELDS.put("additionalText", Field.ADDITIONAL_TEXT);
   }
 
   private final FortrasSchema schema;
