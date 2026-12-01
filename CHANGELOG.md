@@ -1,5 +1,13 @@
 # Changelog
 
+## Version `0.10.0-SNAPSHOT`
+
+### 🌟 Features
+
+### 🐞 Bug Fixes
+
+### 🔨 Dependency Upgrades
+
 ## Version `0.9.0`
 
 ### 🌟 Features
