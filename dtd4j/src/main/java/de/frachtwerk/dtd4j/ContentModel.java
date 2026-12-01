@@ -61,7 +61,7 @@ public sealed interface ContentModel {
     }
   }
 
-  /** Element content, e.g. {@code (FAR?, SDG+)+}. */
+  /** Element content, e.g. {@code (LEG_HEAD?, SHIPMENT+)+}. */
   record Children(Particle particle) implements ContentModel {
     @Override
     public String toString() {

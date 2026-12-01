@@ -32,5 +32,9 @@ public enum ProblemCode {
   /** A property of an object has no element in the layout and is not written. */
   UNMAPPED_PROPERTY,
   /** A value cannot be written as the content of its element, e.g. an object for a text element. */
-  INVALID_VALUE
+  INVALID_VALUE,
+  /** A required element is written empty because its value is null, see {@code nulls: required}. */
+  MISSING_VALUE,
+  /** A text is longer than the maximum length of its element, see {@code maxLengths}. */
+  VALUE_TOO_LONG
 }

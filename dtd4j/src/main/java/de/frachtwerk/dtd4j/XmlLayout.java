@@ -53,21 +53,28 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
  * thread-safe; build it with {@link #builder(Dtd, String)} or load it from YAML:
  *
  * <pre>{@code
- * dtd: status.dtd            # one DTD or a list, relative to this file
- * root: FAR_DATA             # the root element
+ * dtd: tours.dtd             # one DTD or a list, relative to this file
+ * root: TOURS                # the root element
  * encoding: ISO-8859-1       # charset of the file, default UTF-8
  * declaration: auto          # auto (from the encoding), none, or the declaration itself
  * indent: true               # indented (default) or compact output
- * nulls: empty               # null values: empty element (default), nil (xsi:nil) or omit
+ * nulls: empty               # null values: empty element (default), nil (xsi:nil), omit, or
+ *                            # required (empty where the content model requires the element)
  * nullObjects: nulls         # null containers: like nulls (default) or omit
+ * nullValues:                # text written instead of null, per element with text content
+ *   KIND: N
+ * maxLengths:                # maximum length in characters, per element with text content
+ *   LABEL: 35
+ *   NOTE: { max: 100, overflow: error }
+ * overflow: truncate         # longer values on writing: truncate (default) or error
  * order: dtd                 # element order when writing objects: dtd (default) or alphabetical
  * lineBreaks: strip          # line breaks in text values: strip (default), keep or space
  * doctype: ignore            # DOCTYPE on reading: ignore (default) or reject
  * validation: warning        # deviations from the DTD: warning (default), error or off
  * properties:                # property of the bound class per element, default the element name
- *   FAHRT: fahrten
+ *   TOUR: tours
  * groups:                    # list property for the repeated group of an element's content model
- *   FAHRT: abschnitte
+ *   TOUR: legs               # TOUR (LEG_HEAD?, SHIPMENT+)+: one object per occurrence
  * }</pre>
  *
  * <p>All keys but {@code dtd} and {@code root} are optional; unknown keys and invalid values are
@@ -87,13 +94,35 @@ public final class XmlLayout {
 
   /** How writing renders a null value. */
   public enum Nulls {
-    /** An empty element, e.g. {@code <FAR_TSBE/>}. */
+    /** An empty element, e.g. {@code <NOTE/>}. */
     EMPTY,
     /** An empty element with {@code xsi:nil="true"}. */
     NIL,
     /** No element. */
-    OMIT
+    OMIT,
+    /**
+     * An empty element where the content model requires the element, reported as {@link
+     * ProblemCode#MISSING_VALUE} warning; no element where it is optional. A missing property
+     * counts as null, and a required list without items is written as one empty element.
+     */
+    REQUIRED
   }
+
+  /** What writing does with a value longer than its {@link MaxLength}. */
+  public enum Overflow {
+    /** Cut the value to the maximum length. */
+    TRUNCATE,
+    /** Write the value and report {@link ProblemCode#VALUE_TOO_LONG} as error. */
+    ERROR
+  }
+
+  /**
+   * The maximum length of the text of an element, in characters (code points).
+   *
+   * @param overflow what writing does with a longer value, or {@code null} for {@link
+   *     XmlLayout#overflow()}
+   */
+  public record MaxLength(int max, Overflow overflow) {}
 
   /** How writing renders a null container, i.e. an element with element content. */
   public enum NullObjects {
@@ -138,6 +167,10 @@ public final class XmlLayout {
   private static final String KEY_VALIDATION = "validation";
   private static final String KEY_PROPERTIES = "properties";
   private static final String KEY_GROUPS = "groups";
+  private static final String KEY_NULL_VALUES = "nullValues";
+  private static final String KEY_MAX_LENGTHS = "maxLengths";
+  private static final String KEY_OVERFLOW = "overflow";
+  private static final String KEY_MAX = "max";
   private static final Set<String> KEYS =
       Set.of(
           KEY_DTD,
@@ -152,7 +185,11 @@ public final class XmlLayout {
           KEY_DOCTYPE,
           KEY_VALIDATION,
           KEY_PROPERTIES,
-          KEY_GROUPS);
+          KEY_GROUPS,
+          KEY_NULL_VALUES,
+          KEY_MAX_LENGTHS,
+          KEY_OVERFLOW);
+  private static final Set<String> MAX_LENGTH_KEYS = Set.of(KEY_MAX, KEY_OVERFLOW);
   private static final YAMLMapper YAML = YAMLMapper.builder().build();
 
   private final Dtd dtd;
@@ -168,6 +205,9 @@ public final class XmlLayout {
   private final Validation validation;
   private final Map<String, String> properties;
   private final Map<String, String> groups;
+  private final Map<String, String> nullValues;
+  private final Map<String, MaxLength> maxLengths;
+  private final Overflow overflow;
   // the repeated group of each element named in groups
   private final Map<String, Particle> groupParticles;
 
@@ -185,6 +225,9 @@ public final class XmlLayout {
     this.validation = builder.validation;
     this.properties = Map.copyOf(builder.properties);
     this.groups = Map.copyOf(builder.groups);
+    this.nullValues = Map.copyOf(builder.nullValues);
+    this.maxLengths = Map.copyOf(builder.maxLengths);
+    this.overflow = builder.overflow;
     this.groupParticles = Map.copyOf(groupParticles);
   }
 
@@ -210,6 +253,9 @@ public final class XmlLayout {
     builder.validation = validation;
     builder.properties.putAll(properties);
     builder.groups.putAll(groups);
+    builder.nullValues.putAll(nullValues);
+    builder.maxLengths.putAll(maxLengths);
+    builder.overflow = overflow;
     return builder;
   }
 
@@ -317,6 +363,21 @@ public final class XmlLayout {
     return groups;
   }
 
+  /** Text written instead of a null value or a missing property, by element name. */
+  public Map<String, String> nullValues() {
+    return nullValues;
+  }
+
+  /** Maximum lengths of text, by element name. */
+  public Map<String, MaxLength> maxLengths() {
+    return maxLengths;
+  }
+
+  /** What writing does with a value longer than its maximum length, unless the element says. */
+  public Overflow overflow() {
+    return overflow;
+  }
+
   /** The property an element is bound to. */
   public String property(String element) {
     return properties.getOrDefault(element, element);
@@ -372,6 +433,9 @@ public final class XmlLayout {
     private Validation validation = Validation.WARNING;
     private final Map<String, String> properties = new LinkedHashMap<>();
     private final Map<String, String> groups = new LinkedHashMap<>();
+    private final Map<String, String> nullValues = new LinkedHashMap<>();
+    private final Map<String, MaxLength> maxLengths = new LinkedHashMap<>();
+    private Overflow overflow = Overflow.TRUNCATE;
 
     private Builder(Dtd dtd, String root) {
       this.dtd = Objects.requireNonNull(dtd, KEY_DTD);
@@ -444,7 +508,7 @@ public final class XmlLayout {
       return this;
     }
 
-    /** Binds the element to the property, e.g. {@code property("FAR_FAHR", "rollkartenNr")}. */
+    /** Binds the element to the property, e.g. {@code property("LEG_NO", "number")}. */
     public Builder property(String element, String property) {
       properties.put(
           Objects.requireNonNull(element, "element"), Objects.requireNonNull(property, "property"));
@@ -453,11 +517,41 @@ public final class XmlLayout {
 
     /**
      * Binds each occurrence of the repeated group in the element's content model to an object in
-     * the list property, e.g. {@code group("FAHRT", "abschnitte")} for {@code (FAR?, SDG+)+}.
+     * the list property, e.g. {@code group("TOUR", "legs")} for {@code (LEG_HEAD?, SHIPMENT+)+}.
      */
     public Builder group(String element, String property) {
       groups.put(
           Objects.requireNonNull(element, "element"), Objects.requireNonNull(property, "property"));
+      return this;
+    }
+
+    /**
+     * Writes the text instead of a null value or a missing property of the element, whether the
+     * element is required or not; an empty text stays empty. Reading is not affected.
+     */
+    public Builder nullValue(String element, String text) {
+      nullValues.put(
+          Objects.requireNonNull(element, "element"), Objects.requireNonNull(text, "text"));
+      return this;
+    }
+
+    /** Limits the text of the element to {@code max} characters, see {@link #overflow}. */
+    public Builder maxLength(String element, int max) {
+      return maxLength(element, max, null);
+    }
+
+    /**
+     * Limits the text of the element to {@code max} characters; {@code overflow} overrides the
+     * layout's for this element, {@code null} keeps it.
+     */
+    public Builder maxLength(String element, int max, Overflow overflow) {
+      maxLengths.put(Objects.requireNonNull(element, "element"), new MaxLength(max, overflow));
+      return this;
+    }
+
+    /** What writing does with values longer than their maximum length (default truncate). */
+    public Builder overflow(Overflow overflow) {
+      this.overflow = Objects.requireNonNull(overflow, KEY_OVERFLOW);
       return this;
     }
 
@@ -504,7 +598,40 @@ public final class XmlLayout {
           }
         }
       });
+      maxLengths.forEach((element, length) -> {
+        String path = prefix + KEY_MAX_LENGTHS + "." + element;
+        if (textElement(element, path, errors) && length.max() < 1) {
+          errors.add(path + ": must be a positive number of characters: " + length.max());
+        }
+      });
+      nullValues.forEach((element, text) -> {
+        String path = prefix + KEY_NULL_VALUES + "." + element;
+        MaxLength length = maxLengths.get(element);
+        if (textElement(element, path, errors)
+            && length != null
+            && length.max() > 0
+            && text.codePointCount(0, text.length()) > length.max()) {
+          errors.add(path + ": '" + text + "' is longer than " + length.max() + " characters");
+        }
+      });
       return groupParticles;
+    }
+
+    /** Whether the element is declared with text content; adds an error otherwise. */
+    private boolean textElement(String element, String path, List<String> errors) {
+      Optional<ElementDeclaration> declaration = dtd.element(element);
+      if (declaration.isEmpty()) {
+        errors.add(path + ": undeclared element");
+        return false;
+      }
+      ContentModel content = declaration.get().content();
+      if (!(content instanceof ContentModel.Text
+          || content instanceof ContentModel.Mixed
+          || content instanceof ContentModel.Any)) {
+        errors.add(path + ": element " + element + " has no text content");
+        return false;
+      }
+      return true;
     }
 
     /** The outermost sequence or choice that may occur more than once. */
@@ -583,6 +710,9 @@ public final class XmlLayout {
       enumValue(node, KEY_VALIDATION, Validation.class).ifPresent(builder::validation);
       names(node.get(KEY_PROPERTIES), KEY_PROPERTIES, builder::property);
       names(node.get(KEY_GROUPS), KEY_GROUPS, builder::group);
+      nullValues(node.get(KEY_NULL_VALUES), builder);
+      maxLengths(node.get(KEY_MAX_LENGTHS), builder);
+      enumValue(node, KEY_OVERFLOW, Overflow.class).ifPresent(builder::overflow);
 
       Map<String, Particle> groupParticles = builder.validate(errors, source + ": ");
       if (!errors.isEmpty()) {
@@ -645,13 +775,74 @@ public final class XmlLayout {
       }
     }
 
+    private void nullValues(JsonNode node, Builder builder) {
+      if (node == null || node.isNull()) {
+        return;
+      }
+      if (!node.isObject()) {
+        error(KEY_NULL_VALUES, "must be a mapping of element names to texts");
+        return;
+      }
+      for (Map.Entry<String, JsonNode> entry : node.properties()) {
+        JsonNode value = entry.getValue();
+        if (value.isString()) {
+          builder.nullValue(entry.getKey(), value.asString());
+        } else if (value.isNumber() || value.isBoolean()) {
+          error(
+              KEY_NULL_VALUES + "." + entry.getKey(),
+              "must be a text; quote it to keep it as written: " + value.asString());
+        } else {
+          error(KEY_NULL_VALUES + "." + entry.getKey(), "must be a text");
+        }
+      }
+    }
+
+    private void maxLengths(JsonNode node, Builder builder) {
+      if (node == null || node.isNull()) {
+        return;
+      }
+      if (!node.isObject()) {
+        error(KEY_MAX_LENGTHS, "must be a mapping of element names to lengths");
+        return;
+      }
+      for (Map.Entry<String, JsonNode> entry : node.properties()) {
+        String path = KEY_MAX_LENGTHS + "." + entry.getKey();
+        JsonNode value = entry.getValue();
+        if (value.isObject()) {
+          for (String key : value.propertyNames()) {
+            if (!MAX_LENGTH_KEYS.contains(key)) {
+              error(path + "." + key, "unknown key; allowed: " + MAX_LENGTH_KEYS);
+            }
+          }
+          Optional<Integer> max = length(value.get(KEY_MAX), path + "." + KEY_MAX);
+          Optional<Overflow> overflow =
+              enumValue(value, KEY_OVERFLOW, path + "." + KEY_OVERFLOW, Overflow.class);
+          max.ifPresent(m -> builder.maxLength(entry.getKey(), m, overflow.orElse(null)));
+        } else {
+          length(value, path).ifPresent(m -> builder.maxLength(entry.getKey(), m));
+        }
+      }
+    }
+
+    private Optional<Integer> length(JsonNode node, String path) {
+      if (node == null || !node.isIntegralNumber() || !node.canConvertToInt()) {
+        error(path, "must be a number of characters");
+        return Optional.empty();
+      }
+      return Optional.of(node.intValue());
+    }
+
     private Optional<String> text(JsonNode root, String key) {
+      return text(root, key, key);
+    }
+
+    private Optional<String> text(JsonNode root, String key, String path) {
       JsonNode node = root.get(key);
       if (node == null || node.isNull()) {
         return Optional.empty();
       }
       if (!node.isString()) {
-        error(key, "must be text");
+        error(path, "must be text");
         return Optional.empty();
       }
       return Optional.of(node.asString());
@@ -670,7 +861,12 @@ public final class XmlLayout {
     }
 
     private <E extends Enum<E>> Optional<E> enumValue(JsonNode root, String key, Class<E> type) {
-      return text(root, key)
+      return enumValue(root, key, key, type);
+    }
+
+    private <E extends Enum<E>> Optional<E> enumValue(
+        JsonNode root, String key, String path, Class<E> type) {
+      return text(root, key, path)
           .flatMap(value -> {
             for (E constant : type.getEnumConstants()) {
               if (constant.name().equalsIgnoreCase(value)) {
@@ -678,7 +874,7 @@ public final class XmlLayout {
               }
             }
             error(
-                key,
+                path,
                 "unknown value '"
                     + value
                     + "'; allowed: "
