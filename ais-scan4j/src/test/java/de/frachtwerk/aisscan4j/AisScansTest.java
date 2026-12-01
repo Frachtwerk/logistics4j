@@ -229,4 +229,14 @@ class AisScansTest {
     assertThat(utf8.write(result.scan())).isEqualTo(line);
     assertThat(AIS.read(line).scan().statusCode()).isNotEqualTo(361);
   }
+
+  @Test
+  void unknownPropertyHasNoProblems() {
+    AisReadResult result = AIS.read(LINE + " ".repeat(178 - LINE.length()) + "X");
+
+    assertThat(result.problems()).extracting(Problem::code).contains(ProblemCode.LINE_TOO_LONG);
+    assertThat(result.problems("scanart")).isEmpty();
+    assertThat(result.problems("unknown")).isEmpty();
+    assertThat(result.problems((String) null)).isEmpty();
+  }
 }

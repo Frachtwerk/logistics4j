@@ -6,6 +6,8 @@
 
 ### 🐞 Bug Fixes
 
+- `ais-scan4j`: `AisReadResult.problems(String)` returns an empty list for an unknown name instead of all problems without a field
+
 ### 🔨 Dependency Upgrades
 
 ## Version `0.8.0`
