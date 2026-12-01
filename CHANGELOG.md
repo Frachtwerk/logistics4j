@@ -1,6 +1,6 @@
 # Changelog
 
-## Version `0.8.0-SNAPSHOT`
+## Version `0.8.0`
 
 ### 🌟 Features
 
